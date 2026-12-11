@@ -14,9 +14,9 @@ from .utils.image import BackgroundRemover, prepare_image
 from .utils.mesh import export_mesh, load_coarse
 
 RESOLUTIONS = (512, 1024, 1536)
-DEFAULT_MODEL_ID = "wushuang98/Direct3D-V3"
-DEFAULT_MAX_TOKENS = 150_000
-DEFAULT_TARGET_FACES = 2_000_000
+DEFAULT_MODEL_ID = "wushuang98/Direct3D-V3-1.1"
+DEFAULT_MAX_TOKENS = 180_000
+DEFAULT_TARGET_FACES = 4_000_000
 
 
 def _stage_overrides(value):
@@ -37,12 +37,9 @@ class Direct3DV3Pipeline:
     ):
         from .models.image_encoder import DINOv3FeatureExtractor
 
-        if torch_dtype not in (torch.float16, torch.bfloat16):
-            raise ValueError("torch_dtype must be torch.float16 or torch.bfloat16.")
         local = Path(repo).expanduser()
         self.repo = local if local.is_dir() else str(repo)
         self._stages = stages
-        self.dtype = torch_dtype
         self.revision = revision
         self.local_files_only = local_files_only
         self.device = torch.device("cpu")
@@ -52,6 +49,15 @@ class Direct3DV3Pipeline:
             # Earlier releases load model_index.json directly.
             config = {}
         index = self._read_config(config.get("model_index", "model_index.json"))
+        if torch_dtype is None:
+            dtype_name = index.get("inference_dtype", "float16")
+            dtypes = {"float16": torch.float16, "bfloat16": torch.bfloat16}
+            if dtype_name not in dtypes:
+                raise ValueError(f"Unsupported inference_dtype in the model index: {dtype_name!r}")
+            torch_dtype = dtypes[dtype_name]
+        if torch_dtype not in (torch.float16, torch.bfloat16):
+            raise ValueError("torch_dtype must be torch.float16 or torch.bfloat16.")
+        self.dtype = torch_dtype
         encoder_options = (
             self._image_encoder_options(index)
             if image_encoder is None
@@ -68,10 +74,10 @@ class Direct3DV3Pipeline:
     @classmethod
     def from_pretrained(
         cls,
-        pretrained_model_name_or_path,
+        pretrained_model_name_or_path=DEFAULT_MODEL_ID,
         *,
         image_encoder=None,
-        torch_dtype=torch.float16,
+        torch_dtype=None,
         revision=None,
         local_files_only=False,
     ):
@@ -92,7 +98,7 @@ class Direct3DV3Pipeline:
         resolution,
         config_repo=None,
         image_encoder=None,
-        torch_dtype=torch.float16,
+        torch_dtype=None,
         revision=None,
         local_files_only=False,
     ):

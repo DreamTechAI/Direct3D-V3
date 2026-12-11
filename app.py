@@ -10,7 +10,7 @@ from PIL import Image
 from direct3d import Direct3DV3Pipeline
 from direct3d.pipeline import DEFAULT_MAX_TOKENS, DEFAULT_MODEL_ID, DEFAULT_TARGET_FACES, RESOLUTIONS
 from direct3d.utils.inputs import DEFAULT_VECSHAPE_MODEL_ID, generate_coarse_mesh, load_vecshape
-from infer import generate_clay_render, load_qwen_editor
+from infer import generate_reference_image, load_qwen_editor
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 TEASER = ASSETS / "demo" / "paper-teaser.webp"
@@ -67,8 +67,8 @@ def build_demo(pipeline, vecshape, *, editor=None):
         coarse = generate_coarse_mesh(vecshape, image, seed)
         reference = image
         if enhance:
-            progress(None, desc="Generating clay render with Qwen-Image-2.1-Turbo")
-            reference = generate_clay_render(editor, image, seed, pipeline.device)
+            progress(None, desc="Generating surface normal map with Qwen-Image-2.1-Turbo")
+            reference = generate_reference_image(editor, image, seed, pipeline.device)
         progress(0, desc="Removing image background")
         cutout = pipeline.remove_background(reference)
         yield cutout, gr.skip()
@@ -134,7 +134,7 @@ def build_demo(pipeline, vecshape, *, editor=None):
                     )
                 enhance = gr.Checkbox(
                     value=True, label="Enhance image with Qwen Turbo",
-                    info="Generate a white clay reference for Direct3D-V3. VecShape always uses the original image. "
+                    info="Generate a surface normal map for Direct3D-V3. VecShape always uses the original image. "
                          "[Qwen Research License](https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/blob/main/LICENSE)",
                 )
                 resolution = gr.Radio(list(RESOLUTIONS), value=1024, label="Output resolution")

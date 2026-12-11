@@ -6,6 +6,7 @@
 #include <vector>
 #include <tuple>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <cstdio>
 #include "fillhole_kernel.h"
@@ -75,7 +76,9 @@ vector<vector<int32_t>> build_boundary_loops1(const Tensor& boundary_edges) {
     return loops;
 }
 
-Tensor fill_hole_cuda1(const Tensor& vertices, const Tensor& faces, const Tensor& boundary_edges,const Tensor& unique_edges) {
+Tensor fill_hole_cuda1(const Tensor& vertices, const Tensor& faces, const Tensor& boundary_edges,
+                       const Tensor& unique_edges, double max_edge_length) {
+    TORCH_CHECK(max_edge_length >= 0.0, "max_edge_length must be nonnegative");
     TORCH_CHECK(vertices.dim() == 2 && vertices.size(1) == 3, "vertices must be (N, 3)");
     TORCH_CHECK(faces.dim() == 2 && faces.size(1) == 3, "faces must be (M, 3)");
     TORCH_CHECK(boundary_edges.dim() == 2 && boundary_edges.size(1) == 2, "boundary_edges must be (K, 2)");
@@ -98,9 +101,10 @@ Tensor fill_hole_cuda1(const Tensor& vertices, const Tensor& faces, const Tensor
     }
 
     std::sort(edges_keys.begin(), edges_keys.end());
-    auto filled_tensor = triangulate_loops_cuda(loops, vertices, edges_keys);
-    return filled_tensor;
+    return triangulate_loops_cuda(loops, vertices, edges_keys, max_edge_length);
 }
 PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
-     m.def("fill_hole_cuda1", &fill_hole_cuda1, "Hole filling with torch tensor input cuda");
+    m.def("fill_hole_cuda1", &fill_hole_cuda1, "Triangulate mesh boundary loops on CUDA",
+          pybind11::arg("vertices"), pybind11::arg("faces"), pybind11::arg("boundary_edges"),
+          pybind11::arg("unique_edges"), pybind11::arg("max_edge_length") = std::numeric_limits<double>::infinity());
 }

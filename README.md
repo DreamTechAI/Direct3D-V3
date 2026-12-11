@@ -11,6 +11,7 @@ Shuang Wu<sup>1,2</sup>, Jiachen Qian<sup>2,3</sup>, Youtian Lin<sup>1</sup>, Fe
 <a href="https://dreamtechai.github.io/Direct3D-V3"><img src="https://img.shields.io/badge/Project%20Page-333399.svg?logo=googlehome" alt="Project Page" height="22"></a>
 <a href="https://huggingface.co/spaces/wushuang98/Direct3D-V3"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Demo-276cb4.svg" alt="Demo" height="22"></a>
 <a href="https://huggingface.co/wushuang98/Direct3D-V3"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Models-d96902.svg" alt="Models" height="22"></a>
+<a href="https://huggingface.co/wushuang98/Direct3D-V3-1.1"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Model%201.1-d96902.svg" alt="Model 1.1" height="22"></a>
 <a href="https://dl.acm.org/doi/10.1145/3842524"><img src="https://img.shields.io/badge/Paper-00629B.svg" alt="Paper" height="22"></a>
 <a href="https://arxiv.org/abs/2611.26511"><img src="https://img.shields.io/badge/arXiv-b5212f.svg?logo=arxiv" alt="arXiv" height="22"></a>
 
@@ -21,6 +22,10 @@ Shuang Wu<sup>1,2</sup>, Jiachen Qian<sup>2,3</sup>, Youtian Lin<sup>1</sup>, Fe
 Direct3D-V3 generates diverse, high-fidelity 3D meshes by modeling raw SDF voxel grids directly with latent-free diffusion transformers, removing the VAE bottleneck used by latent diffusion pipelines.
 
 > **The released model generates meshes with substantially finer surface detail than the version evaluated in the paper.** For image conditioning, we now combine features from four DINOv3 layers. Switching to the Muon optimizer both accelerated training convergence and improved the quality of the generated meshes.
+
+## Version 1.1
+
+We retrained all three stages (512, 1024, and 1536), increasing the number of transformer blocks from 17 to 22 and reducing the decoder hidden size from 8 to 4. On some character designs, version 1.1 produces finer geometric detail and more clearly defined surface patterns, such as engravings on armor.
 
 ## News
 
@@ -47,7 +52,7 @@ To refine your own mesh, pass an aligned OBJ, GLB, or PLY with `--coarse-mesh`. 
 
 For richer geometric detail, we recommend preparing a **surface normal map or white clay image** from your RGB input with **ChatGPT (GPT Image 2.5)**. [Lotus-2](https://github.com/EnVision-Research/Lotus-2) is another option for predicting surface normal maps. Preserve the original viewpoint, silhouette, proportions, and as much fine geometry as possible, including small grooves, sharp edges, and thin structures. Detailed geometric cues in the conditioning image help Direct3D-V3 generate meshes with finer surface detail.
 
-Use the original RGB image for VecShape and the aligned normal map or white clay render for Direct3D-V3. For a clay render, see [Texture removal with Qwen-Image-2.1-Turbo](#texture-removal-with-qwen-image-21-turbo).
+Use the original RGB image for VecShape and the aligned normal map or white clay render for Direct3D-V3. [Compare the generated meshes](docs/reference-images.md) or [generate a normal map in Python](#python-inference).
 
 ## Installation
 
@@ -75,7 +80,7 @@ pip install git+https://github.com/DreamTechAI/VecShape.git
 
 ## Model weights
 
-`infer.py` and `app.py` load weights from `wushuang98/Direct3D-V3` on Hugging Face by default. Use `--model` to select another Hub repository or a local model directory.
+`infer.py` and `app.py` load weights from `wushuang98/Direct3D-V3-1.1` on Hugging Face by default. The 1.1 checkpoints store FP32 weights and use BF16 for inference by default. Use `--model` to select another Hub repository or a local model directory.
 
 Both entry points load `wushuang98/VecShape` by default for coarse mesh generation. Use `--vecshape-model` to select another Hub repository or a local model directory.
 
@@ -101,39 +106,17 @@ The `image_encoder` field in `model_index.json` selects the DINOv3 encoder. It a
 
 ## Inference
 
-VecShape builds a coarse mesh from the original image. Qwen-Image-2.1-Turbo turns the same image into a white clay render, which guides the 512 and 1024 stages of Direct3D-V3. **The default command uses Qwen under its research license. Commercial use of Qwen requires separate permission from its publisher.** [Qwen Research License Agreement](https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/blob/main/LICENSE)
+VecShape builds a coarse mesh from the original image. Qwen-Image-2.1-Turbo uses `assets/prompt_normal.txt` to generate a surface normal map from the same image. The normal map and coarse mesh guide Direct3D-V3 1.1 through the 512 and 1024 stages. **The default command uses Qwen under its research license. Commercial use of Qwen requires separate permission from its publisher.** [Qwen Research License Agreement](https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/blob/main/LICENSE)
 
 ```bash
 python infer.py --image assets/input_imgs/6.png
 ```
 
-The command saves `output.glb` by default. Add `--no-enhance` to use the original image for both VecShape and Direct3D-V3. If you already have an aligned mesh, pass it with `--coarse-mesh`.
-
-```bash
-python infer.py --image assets/input_imgs/6_normal.png --coarse-mesh assets/coarse_meshes/6.obj
-```
+The command saves `output.glb` by default. Add `--no-enhance` to use the original image for both VecShape and Direct3D-V3. To use an existing coarse mesh and a prepared reference image, pass their paths with `--coarse-mesh` and `--image`.
 
 ### Python inference
 
-Use the original RGB image for VecShape and its aligned normal map for Direct3D-V3. The coarse mesh stays in memory.
-
-```python
-import trimesh
-from direct3d import Direct3DV3Pipeline
-from vecshape import VecShapePipeline
-
-vecshape = VecShapePipeline.from_pretrained("wushuang98/VecShape").to("cuda")
-shape = vecshape("assets/input_imgs/6.png", seed=2026)
-coarse = trimesh.Trimesh(shape.vertices, shape.faces, process=False)
-del vecshape
-
-pipeline = Direct3DV3Pipeline.from_pretrained("wushuang98/Direct3D-V3").to("cuda")
-pipeline("assets/input_imgs/6_normal.png", coarse, resolution=1024, seed=2026).export("generated.glb")
-```
-
-### Texture removal with Qwen-Image-2.1-Turbo
-
-From the repository root, use the same RGB image for VecShape and Qwen Turbo. The Turbo checkpoint supplies its eight-step sampling schedule. Direct3D-V3 combines the coarse mesh with Qwen’s white clay render. [Qwen license notes](#license)
+From the repository root, use the same RGB image for VecShape and Qwen Turbo. The Turbo checkpoint supplies its eight-step sampling schedule. Direct3D-V3 combines the coarse mesh with the normal map generated by Qwen. [Qwen license notes](#license)
 
 ```python
 from pathlib import Path
@@ -153,20 +136,20 @@ del vecshape
 
 editor = QwenImage21Pipeline.from_pretrained("Qwen/Qwen-Image-2.1-Turbo", torch_dtype=torch.bfloat16)
 editor.enable_model_cpu_offload()
-prompt = Path("assets/prompt.txt").read_text(encoding="utf-8").strip()
-clay = editor(image=image, prompt=prompt, width=1280, height=1280, generator=torch.Generator("cuda").manual_seed(2026)).images[0]
+prompt = Path("assets/prompt_normal.txt").read_text(encoding="utf-8").strip()
+normal_map = editor(image=image, prompt=prompt, width=1280, height=1280, generator=torch.Generator("cuda").manual_seed(2026)).images[0]
 del editor
 
-pipeline = Direct3DV3Pipeline.from_pretrained("wushuang98/Direct3D-V3").to("cuda")
-pipeline(clay, coarse, resolution=1024, seed=2026).export("generated.glb")
+pipeline = Direct3DV3Pipeline.from_pretrained("wushuang98/Direct3D-V3-1.1").to("cuda")
+pipeline(normal_map, coarse, resolution=1024, seed=2026).export("generated.glb")
 ```
 
 ### Inference options
 
 - **Batch input.** Pass `--image ./rgb_images --output ./generated`. Each mesh is generated and saved before processing the next image. For custom meshes, add `--coarse-mesh ./coarse_meshes` with matching filenames such as `chair.png` and `chair.obj`.
 - **Sampling.** Each Direct3D-V3 stage defaults to 15 steps and CFG 4.0. Use `--steps-1024` and `--cfg-1024` to override just that resolution, or `--steps` and `--cfg` for all active resolutions. In Python, pass a resolution-keyed dictionary such as `num_inference_steps={1024: 20}` or `guidance_scale={1024: 5.0}`.
-- **GPU memory.** If you run out of memory, lower `--max-tokens` (`max_tokens` in Python) from its default of 150,000. Fewer tokens can reduce fine surface detail.
-- **Triangle count.** The default target is 2 million faces. Set `--target-faces` to change it or `--no-simplify` to keep all faces (`target_faces=None` in Python).
+- **GPU memory.** If you run out of memory, lower `--max-tokens` (`max_tokens` in Python) from its default of 180,000. Fewer tokens can reduce fine surface detail.
+- **Triangle count.** The default target is 4 million faces. Set `--target-faces` to change it or `--no-simplify` to keep all faces (`target_faces=None` in Python).
 - **Single checkpoint.** Use `--checkpoint ./model.safetensors --resolution 512` to run just the 512 stage after VecShape. To start from an existing mesh, also supply `--coarse-mesh`. Use `--model` to override the checkpoint's config repository.
 
 ## Gradio demo
@@ -177,9 +160,9 @@ Launch the demo, then open the URL printed by Gradio.
 python app.py
 ```
 
-Upload an RGB image or select an example, choose a resolution, and click **Generate**. VecShape generates the coarse mesh from the original image. **Enhance image with Qwen Turbo** is on by default and creates a white clay reference for Direct3D-V3. Turn it off to use the original image for both models. The foreground preview shows the reference used by Direct3D-V3 after background removal. [Qwen license terms](#license)
+Upload an RGB image or select an example, choose a resolution, and click **Generate**. VecShape generates the coarse mesh from the original image. **Enhance image with Qwen Turbo** uses `assets/prompt_normal.txt` by default to generate the surface normal map for Direct3D-V3 1.1. Turn it off to use the original image for both models. The foreground preview shows the reference used by Direct3D-V3 after background removal. [Qwen license terms](#license)
 
-Inspect the generated mesh in **White clay** or **Normal** view and download the GLB. Under **Sampling and mesh options**, you can adjust per-stage steps and CFG or set a triangle target from 100,000 to 5 million (default 2 million).
+Inspect the generated mesh in **White clay** or **Normal** view and download the GLB. Under **Sampling and mesh options**, you can adjust per-stage steps and CFG or set a triangle target from 100,000 to 5 million (default 4 million).
 
 ## Citation
 

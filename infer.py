@@ -19,11 +19,15 @@ def load_qwen_editor(device):
     return editor
 
 
-def generate_clay_render(editor, image, seed, device):
-    prompt_path = Path(__file__).resolve().parent / "assets" / "prompt.txt"
+def generate_reference_image(editor, image, seed, device, *, prompt_filename="prompt_normal.txt"):
+    prompt_path = Path(__file__).resolve().parent / "assets" / prompt_filename
     prompt = prompt_path.read_text(encoding="utf-8").strip()
     generator = torch.Generator(device=device).manual_seed(seed)
     return editor(image=image, prompt=prompt, width=1280, height=1280, generator=generator).images[0]
+
+
+def generate_clay_render(editor, image, seed, device):
+    return generate_reference_image(editor, image, seed, device, prompt_filename="prompt.txt")
 
 
 def input_pairs(image, coarse, output):
@@ -76,7 +80,7 @@ def main():
     parser.add_argument(
         "--no-enhance", action="store_true",
         help="Use the original image for Direct3D-V3. By default, when generating a coarse mesh, "
-             "Qwen-Image-2.1-Turbo produces a clay render under the Qwen Research License.",
+             "Qwen-Image-2.1-Turbo produces a surface normal map under the Qwen Research License.",
     )
     parser.add_argument("--output", type=Path, help="Output mesh or batch output directory")
     parser.add_argument("--resolution", "--voxel_size", type=int, choices=RESOLUTIONS, default=1024)
@@ -111,7 +115,7 @@ def main():
         action="store_const",
         const=DEFAULT_TARGET_FACES,
         dest="target_faces",
-        help="Use the default final target of 2 million triangles",
+        help="Use the default final target of %(const)s triangles",
     )
     clean.add_argument("--target-faces", type=int, help="Custom final triangle budget")
     clean.add_argument(
@@ -162,9 +166,9 @@ def main():
             print(f"Generating coarse mesh with VecShape: {image}", flush=True)
             coarse = generate_coarse_mesh(vecshape, image, args.seed)
         if editor is not None:
-            print(f"Generating clay render with Qwen-Image-2.1-Turbo: {image}", flush=True)
+            print(f"Generating surface normal map with Qwen-Image-2.1-Turbo: {image}", flush=True)
             with Image.open(image) as original:
-                reference_image = generate_clay_render(editor, original, args.seed, args.device)
+                reference_image = generate_reference_image(editor, original, args.seed, args.device)
         result = pipe(
             reference_image,
             coarse,
