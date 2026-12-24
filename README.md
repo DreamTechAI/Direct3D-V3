@@ -114,7 +114,7 @@ texture_transformers_1024/
     model.safetensors
 ```
 
-`from_pretrained` reads the `model_index` path from the root `config.json`, then loads each denoiser with the architecture and sampling settings in its own directory. Earlier releases use `model_index.json` directly. Calling `.to("cuda")` places the geometry denoisers on the selected GPU. The pipeline loads the albedo denoiser on the first texture request. Pass `revision=` to pin the model repository's weights and configs together.
+`from_pretrained` reads the `model_index` path from the root `config.json`, then loads each denoiser with the architecture and sampling settings in its own directory. Earlier releases use `model_index.json` directly. Version 1.1 loads all three geometry denoisers and the selected albedo denoiser at startup. Calling `.to("cuda")` moves them to the selected GPU. Texture generation remains optional. Pass `revision=` to pin the model repository's weights and configs together.
 
 The `image_encoder` field in `model_index.json` selects the DINOv3 encoder. It accepts a Hugging Face model ID or a directory in the same model repository such as `./image_encoder`.
 

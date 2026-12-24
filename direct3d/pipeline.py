@@ -81,12 +81,14 @@ class Direct3DV3Pipeline:
         if texture_resolution not in folders and (texture_resolution is not None or not stages):
             raise ValueError(f"No matching albedo model. Available texture resolutions: {tuple(folders)}.")
         self.texture_resolution = texture_resolution
-        self._texture_folder = folders.get(texture_resolution)
-        self._texture_checkpoint = checkpoint if not stages else None
-        self._texture_stage = None
         self._denoisers = {
             stage: self._load_stage(stage, index[f"shape_transformers_{stage}"], checkpoint) for stage in stages
         }
+        self._texture_stage = None
+        if texture_resolution is not None:
+            self._texture_stage = self._load_stage(
+                texture_resolution, folders[texture_resolution], checkpoint if not stages else None
+            )
         self._encoder = DINOv3FeatureExtractor(
             **encoder_options, dtype=self.dtype, local_files_only=self.local_files_only
         )
@@ -189,7 +191,7 @@ class Direct3DV3Pipeline:
         return config, load_denoiser(path, config["denoiser"], self.dtype, allow_wrapped=checkpoint is not None)
 
     def to(self, device):
-        """Move all geometry models to the selected CUDA device."""
+        """Move the geometry and albedo models to the selected CUDA device."""
         device = torch.device(device)
         if device.type != "cuda":
             raise ValueError("Direct3D-V3 generation requires CUDA.")
@@ -298,7 +300,7 @@ class Direct3DV3Pipeline:
         return mesh
 
     def _check_texture(self, size):
-        if not self._texture_folder:
+        if self._texture_stage is None:
             raise ValueError("The model index has no supported albedo checkpoint.")
         if type(size) is not int or not 2048 <= size <= 4096:
             raise ValueError("texture_size must be an integer between 2048 and 4096.")
@@ -314,9 +316,6 @@ class Direct3DV3Pipeline:
         mesh = load_coarse(mesh)
         if self.device.type == "cpu":
             self.to("cuda")
-        if self._texture_stage is None:
-            config, model = self._load_stage(self.texture_resolution, self._texture_folder, self._texture_checkpoint)
-            self._texture_stage = config, model.to(self.device)
         config, model = self._texture_stage
         sampling = config["sampling"]
         if num_inference_steps is None:
