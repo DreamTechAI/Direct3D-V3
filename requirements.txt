@@ -1,6 +1,7 @@
 torch>=2.5
 torchvision
 numpy
+scipy
 pillow
 trimesh>=4
 pyfqmr

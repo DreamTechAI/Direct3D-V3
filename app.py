@@ -37,12 +37,12 @@ def build_demo(pipeline, vecshape, *, editor=None):
 
     def load_example(event: gr.SelectData):
         with Image.open(examples[event.index]) as source:
-            return source.copy(), None, None
+            return source.copy(), None, None, None
 
     def generate(
         image, enhance, resolution, seed, simplify, target_faces, max_tokens,
         steps_512, cfg_512, steps_1024, cfg_1024, steps_1536, cfg_1536,
-        progress=gr.Progress(track_tqdm=True),
+        with_texture, texture_image, texture_size, progress=gr.Progress(track_tqdm=True),
     ):
         if image is None:
             raise gr.Error("Upload an image or select an example.")
@@ -65,17 +65,21 @@ def build_demo(pipeline, vecshape, *, editor=None):
         yield None, None
         progress(None, desc=status)
         coarse = generate_coarse_mesh(vecshape, image, seed)
-        reference = image
+        sdf_image = image
         if enhance:
             progress(None, desc="Generating surface normal map with Qwen-Image-2.1-Turbo")
-            reference = generate_reference_image(editor, image, seed, pipeline.device)
+            sdf_image = generate_reference_image(editor, image, seed, pipeline.device)
+            if texture_image is None:
+                texture_image = image
         progress(0, desc="Removing image background")
-        cutout = pipeline.remove_background(reference)
+        cutout = pipeline.remove_background(sdf_image)
         yield cutout, gr.skip()
         progress(None, desc="Preparing Direct3D-V3 geometry")
         mesh = pipeline(
             cutout, coarse, background_removed=True, resolution=resolution,
             num_inference_steps=stage_steps, guidance_scale=stage_cfg, seed=seed,
+            generate_texture=with_texture, texture_image=texture_image,
+            texture_size=int(texture_size),
             target_faces=int(target_faces) if simplify else None, max_tokens=max_tokens,
         )
         progress(None, desc="Exporting GLB")
@@ -89,6 +93,7 @@ def build_demo(pipeline, vecshape, *, editor=None):
     block_style = {"css_paths": [STYLES]} if GRADIO_MAJOR < 6 else {}
     gallery_tools = {"show_download_button": False} if GRADIO_MAJOR < 6 else {"buttons": []}
     ui_event = {"api_name": False} if GRADIO_MAJOR < 6 else {"api_visibility": "private"}
+
     with gr.Blocks(title="Direct3D-V3", delete_cache=(3600, 3600), **block_style) as demo:
         gr.HTML(f"""
           <header class="paper-banner">
@@ -134,10 +139,18 @@ def build_demo(pipeline, vecshape, *, editor=None):
                     )
                 enhance = gr.Checkbox(
                     value=True, label="Enhance image with Qwen Turbo",
-                    info="Generate a surface normal map for Direct3D-V3. VecShape always uses the original image. "
+                    info="Use a Qwen surface normal map only for the SDF geometry stages. "
                          "[Qwen Research License](https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/blob/main/LICENSE)",
                 )
                 resolution = gr.Radio(list(RESOLUTIONS), value=1024, label="Output resolution")
+                with_texture = gr.Checkbox(value=False, label="Generate albedo texture")
+                with gr.Column(visible=False) as texture_options:
+                    texture_image = gr.Image(type="pil", image_mode=None, sources=["upload"], label="Texture reference (defaults to input image)")
+                    texture_size = gr.Slider(2048, 4096, value=2048, step=1, label="UV texture size (pixels)")
+                with_texture.change(
+                    lambda enabled: gr.Column(visible=enabled), inputs=with_texture, outputs=texture_options,
+                    queue=False, show_progress="hidden", **ui_event,
+                )
                 with gr.Accordion("Sampling and mesh options", open=False):
                     stage_inputs = []
                     for stage in RESOLUTIONS:
@@ -177,11 +190,12 @@ def build_demo(pipeline, vecshape, *, editor=None):
         )
         results = [foreground, download]
         job = submit.click(
-            generate, [image, enhance, resolution, seed, simplify, target_faces, max_tokens, *stage_inputs],
+            generate, [image, enhance, resolution, seed, simplify, target_faces, max_tokens, *stage_inputs,
+                       with_texture, texture_image, texture_size],
             results, concurrency_limit=1, api_name="generate", show_progress_on=[download],
         )
         gallery.select(
-            load_example, outputs=[image, *results], cancels=[job],
+            load_example, outputs=[image, texture_image, *results], cancels=[job],
             queue=False, show_progress="hidden", **ui_event,
         )
         gr.on(

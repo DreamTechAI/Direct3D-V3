@@ -2,7 +2,7 @@
   if (customElements.get("direct3d-mesh-viewer")) return;
 
   // The generation pipeline exports one indexed triangle mesh per binary glTF.
-  function readGeometry(bytes) {
+  async function readGeometry(bytes) {
     const header = new DataView(bytes);
     if (header.getUint32(0, true) !== 0x46546c67 || header.getUint32(4, true) !== 2) {
       throw new Error("Expected a binary glTF 2.0 mesh.");
@@ -42,12 +42,23 @@
     const {min, max} = gltf.accessors[primitive.attributes.POSITION];
     const center = min.map((v, i) => (v + max[i]) / 2);
     const size = Math.max(...max.map((v, i) => v - min[i])) || 1;
-    return {positions, normals, indices, center, size};
+    const baseColor = gltf.materials?.[primitive.material]?.pbrMetallicRoughness?.baseColorTexture;
+    let uv, image;
+    if (baseColor && primitive.attributes.TEXCOORD_0 !== undefined) {
+      uv = attribute(primitive.attributes.TEXCOORD_0, Float32Array, 2);
+      const source = gltf.images[gltf.textures[baseColor.index].source];
+      const view = gltf.bufferViews[source.bufferView];
+      const png = new Uint8Array(bytes, binaryOffset + (view.byteOffset || 0), view.byteLength);
+      image = await createImageBitmap(new Blob([png], {type:source.mimeType}));
+    }
+    return {positions, normals, indices, center, size, uv, image};
   }
 
   const meshVertex = `#version 300 es
   layout(location=0) in vec3 position;
   layout(location=1) in vec3 normal;
+  layout(location=2) in vec2 texcoord;
+  out vec2 vUV;
   uniform vec3 center;
   uniform float size;
   uniform vec2 angles, scale, pan;
@@ -60,13 +71,18 @@
   void main() {
     vec3 p=rotate((position-center)*2.0/size);
     vNormal=rotate(normal);
+    vUV=texcoord;
     gl_Position=vec4(p.xy*scale+pan, -p.z*0.5, 1.0);
   }`;
   const meshFragment = `#version 300 es
   precision highp float;
   in vec3 vNormal;
+  in vec2 vUV;
+  uniform sampler2D albedo;
+  uniform bool showAlbedo;
   out vec4 color;
   void main() {
+    if (showAlbedo) {color=vec4(texture(albedo,vUV).rgb,1.0); return;}
     vec3 n=normalize(vNormal);
     if (!gl_FrontFacing) n=-n;
     color=vec4(n*0.5+0.5, 1.0);
@@ -82,11 +98,12 @@
   in vec2 uv;
   uniform sampler2D surface, depths;
   uniform vec2 pixel, scale;
-  uniform bool showNormals;
+  uniform bool showNormals, showAlbedo;
   out vec4 color;
   void main() {
     vec4 sampleNormal=texture(surface,uv);
     if(sampleNormal.a<0.5) {color=vec4(0.0); return;}
+    if(showAlbedo) {color=sampleNormal; return;}
     vec3 n=normalize(sampleNormal.rgb*2.0-1.0);
     if(showNormals) {color=vec4(n*0.5+0.5,1.0); return;}
     float depth=texture(depths,uv).r;
@@ -134,14 +151,15 @@
     const geometry = createProgram(gl, meshVertex, meshFragment);
     const shade = createProgram(gl, screenVertex, screenFragment);
     const locations = (p, names) => Object.fromEntries(names.map(k => [k, gl.getUniformLocation(p,k)]));
-    const g = locations(geometry, ["center","size","angles","scale","pan"]);
-    const s = locations(shade, ["pixel","scale","surface","depths","showNormals"]);
+    const g = locations(geometry, ["center","size","angles","scale","pan","albedo","showAlbedo"]);
+    const s = locations(shade, ["pixel","scale","surface","depths","showNormals","showAlbedo"]);
     const vao = gl.createVertexArray(), buffers = [];
     gl.bindVertexArray(vao);
-    for (const [location, values] of [mesh.positions, mesh.normals].entries()) {
+    for (const [location, values] of [mesh.positions, mesh.normals, mesh.uv].entries()) {
+      if (!values) continue;
       const buffer = gl.createBuffer(); buffers.push(buffer);
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer); gl.bufferData(gl.ARRAY_BUFFER,values,gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(location); gl.vertexAttribPointer(location,3,gl.FLOAT,false,0,0);
+      gl.enableVertexAttribArray(location); gl.vertexAttribPointer(location,location === 2 ? 2 : 3,gl.FLOAT,false,0,0);
     }
     const index = gl.createBuffer(); buffers.push(index);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);
@@ -149,6 +167,15 @@
     const {center,size} = mesh, count = mesh.indices.length;
     gl.bindVertexArray(null);
     const frame = gl.createFramebuffer(), surface = gl.createTexture(), depth = gl.createTexture();
+    const albedo = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D,albedo);
+    if (mesh.image) {
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,mesh.image);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    } else {
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+    }
     let width = 0, height = 0;
     function texture(unit, tex, format, channels, type, attachment) {
       gl.activeTexture(unit); gl.bindTexture(gl.TEXTURE_2D,tex);
@@ -157,7 +184,7 @@
       for (const param of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,param,gl.CLAMP_TO_EDGE);
       gl.framebufferTexture2D(gl.FRAMEBUFFER,attachment,gl.TEXTURE_2D,tex,0);
     }
-    function draw(camera, normals, geometryChanged) {
+    function draw(camera, mode, geometryChanged) {
       const dpr = Math.min(2, Math.max(1.25, window.devicePixelRatio || 1));
       const w = Math.max(1, Math.round(canvas.clientWidth*dpr)), h = Math.max(1, Math.round(canvas.clientHeight*dpr));
       gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
@@ -172,19 +199,21 @@
       if (geometryChanged) {
         gl.enable(gl.DEPTH_TEST); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
         gl.useProgram(geometry); gl.bindVertexArray(vao);
+        gl.uniform1i(g.albedo,2); gl.uniform1i(g.showAlbedo,mode==="albedo");
         gl.uniform3fv(g.center,center); gl.uniform1f(g.size,size);
         gl.uniform2f(g.angles,camera.yaw,camera.pitch); gl.uniform2f(g.scale,sx,sy);
         gl.uniform2f(g.pan,camera.x,camera.y);
         gl.drawElements(gl.TRIANGLES,count,indexType,0); gl.bindVertexArray(null);
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.disable(gl.DEPTH_TEST); gl.useProgram(shade);
-      gl.uniform1i(s.surface,0); gl.uniform1i(s.depths,1); gl.uniform1i(s.showNormals,normals);
+      gl.uniform1i(s.surface,0); gl.uniform1i(s.depths,1); gl.uniform1i(s.showNormals,mode==="normal");
+      gl.uniform1i(s.showAlbedo,mode==="albedo");
       gl.uniform2f(s.pixel,1/w,1/h); gl.uniform2f(s.scale,sx,sy);
       gl.drawArrays(gl.TRIANGLES,0,3);
     }
     function dispose() {
       buffers.forEach(buffer => gl.deleteBuffer(buffer));
-      gl.deleteVertexArray(vao); gl.deleteFramebuffer(frame); gl.deleteTexture(surface); gl.deleteTexture(depth);
+      gl.deleteVertexArray(vao); gl.deleteFramebuffer(frame); gl.deleteTexture(surface); gl.deleteTexture(depth); gl.deleteTexture(albedo);
       gl.deleteProgram(geometry); gl.deleteProgram(shade);
       gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT);
     }
@@ -196,7 +225,8 @@
     connectedCallback() {
       this.innerHTML = `<div class="viewer-toolbar"><div role="group" aria-label="Surface shading">
         <button type="button" data-mode="clay" aria-pressed="true">White clay</button>
-        <button type="button" data-mode="normal" aria-pressed="false">Normal</button></div>
+        <button type="button" data-mode="normal" aria-pressed="false">Normal</button>
+        <button type="button" data-mode="albedo" aria-pressed="false" hidden>Albedo</button></div>
         <button type="button" class="reset-view">Reset view</button></div>
         <div class="viewer-stage"><canvas tabindex="0" aria-label="Generated mesh. Drag to orbit, scroll to zoom."></canvas>
         <span class="viewer-status" role="status"></span></div>`;
@@ -211,7 +241,7 @@
       this.querySelectorAll("[data-mode]").forEach(button => button.addEventListener("click", () => {
         this.mode = button.dataset.mode;
         this.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-pressed", String(b === button)));
-        this.redraw(false);
+        this.redraw();
       }, events));
       this.querySelector(".reset-view").addEventListener("click", () => this.reset(), events);
       const canvas = this.canvas;
@@ -265,13 +295,15 @@
       if (!this.renderer || this.pendingFrame) return;
       this.pendingFrame = requestAnimationFrame(() => {
         this.pendingFrame = 0;
-        this.renderer?.draw(this.camera,this.mode==="normal",this.geometryChanged);
+        this.renderer?.draw(this.camera,this.mode,this.geometryChanged);
         this.geometryChanged = false;
       });
     }
     attributeChangedCallback(name, oldValue, value) { if (this.isConnected && this.canvas && oldValue !== value) this.loadMesh(); }
     async loadMesh() {
       this.request?.abort(); this.renderer?.dispose(); this.renderer = null;
+      const albedoButton = this.querySelector('[data-mode="albedo"]');
+      albedoButton.hidden = true;
       const url = this.getAttribute("src");
       this.status.textContent = url ? "Loading mesh…" : "Generate a mesh to preview it here.";
       if (!url) return;
@@ -281,7 +313,15 @@
         if (!response.ok) throw new Error("Could not load the generated GLB.");
         const bytes = await response.arrayBuffer();
         if (request.signal.aborted) return;
-        this.renderer = createRenderer(this.canvas,readGeometry(bytes));
+        const mesh = await readGeometry(bytes);
+        try {
+          if (request.signal.aborted) return;
+          this.renderer = createRenderer(this.canvas,mesh);
+        } finally {
+          mesh.image?.close();
+        }
+        albedoButton.hidden = !mesh.image;
+        this.querySelector(mesh.image ? '[data-mode="albedo"]' : '[data-mode="clay"]').click();
         this.status.textContent = ""; this.reset();
       } catch (error) { if (!request.signal.aborted) this.status.textContent = error.message; }
     }

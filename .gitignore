@@ -1,4 +1,6 @@
 __pycache__/
 *.pyc
+/third_party/*/build/
+/third_party/*/*.egg-info/
 /output.glb
 /output/
