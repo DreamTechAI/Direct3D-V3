@@ -1,5 +1,6 @@
 import meshStats from './mesh-stats.js';
-import {readMesh, createViewer} from './mesh-viewer.js';
+import {readMesh, createViewer} from './mesh-viewer.js?v=e605812aad';
+import {initTextures} from './textures.js?v=e605812aad';
 
 const cases = [
   [6,'Serpent guardian'],[7,'Armored gnome'],[15,'Armored panda'],[21,'Siege tower'],
@@ -13,7 +14,6 @@ const methods = [
 ];
 const $=id=>document.getElementById(id);
 const media=new URL('./media/',import.meta.url);
-const geometryRoot=new URL('https://raw.githubusercontent.com/DreamTechAI/Direct3D-V3/project-page-meshes/');
 const input=(id,suffix='')=>new URL(`inputs/${id}${suffix}.webp`,media).href;
 const mesh=(id,method,extension)=>new URL(`meshes/${id}/${method}.${extension}`,media).href;
 const icon=(name,cl='ic')=>`<svg class="${cl}" aria-hidden="true"><use href="#${name}"/></svg>`;
@@ -35,7 +35,6 @@ function showDialog(title) {
   dialog.showModal();
   scheduleHero();
 }
-// Fit the complete figure first and support inspecting any region at source resolution.
 function inspectImage(frame,image,button) {
   const events=new AbortController(), options={signal:events.signal};
   let zoomed=false, x=0, y=0, drag=null;
@@ -136,7 +135,7 @@ function refreshStatus() {
   const loadAll=$('load-all');
   loadAll.disabled=loading||ready===methods.length;
   loadAll.querySelector('span').textContent=loading?'Loading…':ready===methods.length?'All 3D loaded':ready?'Load remaining':'Load all 3D';
-  $('compare-status').textContent=failed?'A 3D view could not load. Its preview remains available. Select Retry to try again.'
+  $('compare-status').textContent=failed?'Mesh download failed. Select Retry to load it again.'
     :loading?'Loading mesh geometry…'
     :ready?`${ready} of ${methods.length} meshes loaded · Shared camera · Drag to orbit, scroll or pinch to zoom.`
     :'Static previews · Orthographic front view';
@@ -170,8 +169,7 @@ function makeTile(id,caseName,method,label) {
   expand.innerHTML=icon('expand');expand.setAttribute('aria-label',`Enlarge ${label} for ${caseName}`);
   function open() {
     showDialog(`${caseName} · ${label}`);
-    // Moving the existing canvas preserves its full geometry and GPU buffers.
-    const location=document.createComment('Expanded mesh');
+    const location=document.createTextNode('');
     card.replaceWith(location);body.append(card);expand.hidden=true;expanded=true;
     if(!viewer){
       poster.loading='eager';poster.src=mesh(id,method,'webp');
@@ -192,12 +190,11 @@ function makeTile(id,caseName,method,label) {
     if(viewer){resetCamera();return;}
     tile.state='loading';button.disabled=true;button.textContent='Loading…';refreshStatus();
     try{
-      const url=new URL(`${id}/${method}.mesh.gz`,geometryRoot).href;
-      const data=await readMesh(url,batch.signal);
+      const data=await readMesh(id,method,batch.signal);
       if(disposed)return;
       canvas=document.createElement('canvas');canvas.className='tile-canvas';canvas.tabIndex=0;
       canvas.dataset.triangles=String(data.indices.length/3);
-      canvas.setAttribute('aria-label',`Interactive ${label} mesh. Drag or use arrow keys to orbit; plus and minus to zoom; Home for front view.`);
+      canvas.setAttribute('aria-label',`Interactive ${label} mesh. Drag or use arrow keys to orbit. Use plus and minus to zoom. Home resets the view.`);
       stage.insertBefore(canvas,expand);
       viewer=createViewer(canvas,data,camera,scheduleDraw);
       viewers.add(viewer);stopInspect?.();stopInspect=null;detail.hidden=true;
@@ -319,6 +316,13 @@ new IntersectionObserver(([entry])=>{
 }).observe(heroInspect);
 setPlaying(playing);
 selectCase(0);
+initTextures(showImage,(card,restore)=>{
+  showDialog('Textured mesh');
+  const location=document.createTextNode('');
+  card.replaceWith(location);
+  body.append(card);
+  leaveDialog=()=>{location.replaceWith(card);restore();};
+});
 
 const CITATION=`@article{wu2026direct3dv3,
   author  = {Wu, Shuang and Qian, Jiachen and Lin, Youtian and Zhang, Feihu and Torr, Philip and Yao, Yao and Cao, Xun},

@@ -1,4 +1,3 @@
-// Decode in a worker so that large original meshes never stall gallery navigation.
 async function readPayload(url) {
   const response = await fetch(url);
   if (!response.ok || !response.body) throw new Error('The mesh could not be downloaded.');
@@ -48,7 +47,6 @@ function unpack(data) {
   const [points, ps] = components(header.getUint32(56,true));
   const [shading, ns] = components(header.getUint32(60,true));
   if (!count || !triangles || offset + triangles*12 !== data.byteLength) throw new Error('Incomplete mesh data.');
-  // Convert only the final camera-space attributes to the GPU's native floats.
   const vertices = new Float32Array(count*3), normals = new Float32Array(count*3);
   for (let dst=0; dst<3; dst++) {
     const src=Math.abs(axes[dst])-1, sign=Math.sign(axes[dst]);

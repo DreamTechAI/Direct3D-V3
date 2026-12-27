@@ -64,7 +64,6 @@
   transition:opacity .85s cubic-bezier(.45,0,.55,1),transform .32s ease-out;
   mask-image:linear-gradient(to right,transparent,#000 3%,#000 97%,transparent);
 }
-/* The close-up uses the same full-resolution render as the lightbox. */
 .hero-photo {display:block;position:absolute;inset:0;overflow:hidden;isolation:isolate}
 .hero-mesh.is-active {opacity:1}
 .hero-inspect.detail-view .hero-mesh {transform:scale(2.05)}
@@ -186,4 +185,269 @@
   .hero h1 {font-size:clamp(51px,16vw,60px)}
   .hero-actions {gap:6px;flex-wrap:wrap}
   .hero-actions .btn {font-size:12px;padding-inline:9px}
+}
+
+/* Texture explorer */
+.textures {
+  background:#101315;
+  border-bottom:1px solid #303639;
+}
+.textures .section-heading p {text-wrap:balance}
+.texture-layout {
+  display:grid;
+  grid-template-columns:minmax(0,2.53fr) minmax(0,1.03fr);
+  gap:clamp(16px,1.8vw,28px);
+  margin-top:31px;
+}
+.texture-pair,.dialog-body .texture-main {
+  --caption:45px;
+  --split:38%;
+  --toolbar:0px;
+  border:1px solid #394043;
+  border-radius:8px;
+  overflow:hidden;
+  background:#1c2022;
+}
+.texture-pair {
+  display:grid;
+  grid-template-columns:var(--split) minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);
+  position:relative;
+}
+.texture-reference,.texture-main,.texture-result {
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  min-width:0;
+}
+.texture-reference {
+  position:relative;
+  border:none;
+  border-right:1px solid #3a4042;
+  padding:0;
+  background:transparent;
+  cursor:zoom-in;
+}
+.texture-reference:focus-visible {outline-offset:-4px}
+.texture-source,.texture-stage {
+  flex:1;
+  position:relative;
+  width:100%;
+  min-height:0;
+  overflow:hidden;
+}
+.texture-source {background:#eeeee9}
+.texture-source img,#texture-poster {
+  position:absolute;
+  inset:0;
+  width:100%;height:100%;
+  object-fit:contain;
+  cursor:zoom-in;
+}
+.texture-caption {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  padding-inline:16px;
+  flex:none;
+  height:var(--caption);
+  width:100%;
+  border-bottom:1px solid #363c3f;
+  color:#edf0eb;
+}
+.texture-caption,.texture-caption h3 {
+  font:530 14px/1.2 Geist,Arial,sans-serif;
+  letter-spacing:-.015em;
+}
+.texture-caption .ic {width:16px;height:16px;color:#bbc3bf}
+.texture-caption .ico-cube {color:var(--lime)}
+.texture-caption .expand-mark,#texture-expand {margin-left:auto}
+#texture-expand {
+  border:none;
+  display:grid;
+  place-items:center;
+  width:36px;
+  height:36px;
+  padding:0;
+  margin-right:-10px;
+  background:transparent;
+}
+.texture-reference:hover .expand-mark,#texture-expand:hover .ic {color:var(--lime)}
+.texture-direction {
+  position:absolute;
+  top:calc((100% + var(--caption) - var(--toolbar))/2);
+  left:var(--split);
+  transform:translate(-50%,-50%);
+  z-index:1;
+  pointer-events:none;
+  display:grid;
+  place-items:center;
+  width:36px;height:36px;
+  background:#15191b;
+  border:1px solid #434a4c;
+  border-radius:50%;
+  color:var(--lime);
+  box-shadow:0 2px 10px #0b0f1121;
+}
+.texture-direction .ic {width:21px;height:21px}
+.texture-result {flex:1}
+.texture-stage {
+  background:radial-gradient(ellipse at 48% 43%,#393f45 0%,#242a2d 67%,#1d2225);
+}
+.texture-controls,.texture-angles {display:flex;gap:7px;align-items:center}
+.texture-controls {
+  flex:none;
+  padding:10px 15px;
+  justify-content:space-between;
+  border-top:1px solid #394043;
+}
+.texture-angles span {font-size:13px;color:#c4cbc6;margin-right:5px}
+.texture-angles button {
+  padding:2px;
+  width:42px;
+  height:42px;
+  border-radius:5px;
+  border:1px solid #424b4e;
+  background:#2b3134;
+}
+.texture-angles button:hover {border-color:#969e99}
+.texture-angles button[aria-pressed=true] {background:#364036;border-color:var(--lime)}
+.texture-angles img {width:100%;height:100%;object-fit:contain}
+.texture-controls .btn {
+  min-height:36px;
+  padding:0 13px;
+  font-size:12px;
+  gap:7px;
+  flex:none;
+}
+.texture-controls .btn:disabled {background:#384337;color:#d8e5c9}
+.texture-controls svg {width:16px;height:16px}
+#texture-status:not(:empty) {
+  position:absolute;
+  z-index:1;
+  left:50%;bottom:10px;
+  transform:translateX(-50%);
+  width:max-content;
+  max-width:94%;
+  padding:6px 10px;
+  border-radius:6px;
+  font-size:12px;
+  text-align:center;
+  color:#e9efe7;
+  background:#131618df;
+  pointer-events:none;
+}
+#texture-status[data-hint] {animation:texture-hint 4s forwards}
+@keyframes texture-hint {0%,76%{opacity:1}100%{opacity:0}}
+.texture-browse {
+  display:flex;align-items:center;justify-content:space-between;margin-bottom:11px;
+}
+.texture-browse h3 {font-size:16px;font-weight:530;letter-spacing:-.025em}
+.texture-browse .case-arrows {display:flex;gap:7px}
+#texture-gallery {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:clamp(5px,.47vw,7px);
+}
+#texture-gallery button {
+  position:relative;aspect-ratio:1;
+  min-width:0;
+  padding:0;
+  background:#24292d;
+  border:1px solid #343a3e;
+  border-radius:5px;
+  overflow:hidden;
+  transition:border-color .18s,background .18s;
+}
+#texture-gallery button img {
+  position:absolute;inset:3%;width:94%;height:94%;object-fit:contain;
+  transition:transform .18s;
+}
+#texture-gallery button:hover {background:#353c40;border-color:#7b847d}
+#texture-gallery button:hover img {transform:scale(1.08)}
+#texture-gallery button[aria-pressed=true] {
+  background:#354036;
+  border-color:var(--lime);
+  box-shadow:inset 0 0 0 1px var(--lime);
+}
+.info-dialog:has(.texture-main) {width:min(1450px,96vw);max-height:96dvh}
+.dialog-body .texture-result {flex:auto}
+.dialog-body .texture-caption {display:none}
+.dialog-body .texture-stage {flex:none;height:min(73dvh,960px)}
+@media (max-width:1050px) {
+  .texture-angles button {width:36px;height:36px}
+  .texture-controls,.texture-caption {padding-inline:12px}
+  .texture-controls .btn {padding:0 10px;font-size:11px}
+}
+@media (max-width:900px) {
+  .texture-layout {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:54vw auto;
+    gap:22px;
+  }
+  #texture-gallery {grid-template-columns:repeat(12,minmax(0,1fr))}
+}
+@media (max-width:720px) {
+  .top-inner nav a:first-child {display:none}
+  .texture-controls {padding-block:8px}
+  .texture-caption,.texture-caption h3 {font-size:13px}
+  .texture-angles span {display:none}
+  .dialog-body .texture-stage {height:64dvh}
+}
+@media (max-width:600px) {
+  .texture-layout {
+    grid-template-rows:clamp(282px,78vw,404px) auto;
+    margin-top:22px;
+  }
+  .texture-pair {
+    --split:40%;
+    --caption:38px;
+    --toolbar:59px;
+    grid-template-rows:minmax(0,1fr) var(--toolbar);
+  }
+  .texture-pair .texture-main {display:contents}
+  .texture-controls {grid-column:1/-1;padding:8px 10px;flex-direction:row-reverse}
+  .texture-angles span {display:inline;font-size:11px;margin-right:1px}
+  .texture-angles button {width:40px;height:40px}
+  .texture-caption,.texture-caption h3 {font-size:12px;gap:5px}
+  .texture-caption {padding-inline:10px}
+  .texture-caption .ic {width:14px;height:14px}
+  .texture-caption .ico-cube {width:16px;height:16px}
+  .texture-caption .input-word {display:none}
+  .texture-direction {width:25px;height:25px}
+  .texture-direction .ic {width:16px;height:16px}
+  .texture-browse h3 {font-size:15px}
+  #texture-gallery {grid-template-columns:repeat(7,minmax(0,1fr))}
+  .texture-browse .case-arrows button {width:34px;height:34px}
+  .top-inner nav a:last-child {display:none}
+  .textures .section-heading h2 {font-size:clamp(32px,9.6vw,44px)}
+}
+@media (max-width:380px) {
+  .texture-angles {gap:4px}
+  .texture-angles button {width:35px;height:35px}
+  .texture-caption>svg:first-child {display:none}
+  .texture-controls .btn {padding:0 7px;gap:5px}
+}
+@media (max-width:345px) {
+  .texture-angles span {display:none}
+}
+
+.voxel-targets {
+  margin:20px 0 0;
+  padding-top:15px;
+  border-top:1px solid var(--hair);
+  display:grid;
+  grid-template-columns:1fr 1fr;
+}
+.voxel-targets div+div {border-left:1px solid var(--hair);padding-left:clamp(18px,3vw,44px)}
+.voxel-targets dt {font-weight:560;font-size:16px;letter-spacing:-.02em}
+.voxel-targets dd {
+  margin:6px 0 0;display:flex;align-items:center;gap:8px;
+  font:13px var(--mono);color:#42494a;
+}
+.voxel-targets i {height:12px;width:12px;background:#747d7b;border-radius:2px}
+.voxel-targets div+div i {width:6px;background:#d65e52;box-shadow:8px 0 #69a657,16px 0 #4674cd;margin-right:16px}
+@media(max-width:400px) {
+  .voxel-targets div+div {padding-left:12px}
+  .voxel-targets dd {font-size:11px;gap:6px}
 }

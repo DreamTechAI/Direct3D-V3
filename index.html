@@ -5,16 +5,17 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#101214">
   <title>Direct3D-V3 — Latent-Free Diffusion Transformers in the Native Voxel Domain</title>
-  <meta name="description" content="Direct3D-V3 generates high-resolution 3D meshes in the native voxel domain. Explore 14 interactive geometry comparisons from our SIGGRAPH Asia 2026 paper.">
+  <meta name="description" content="Direct3D-V3 generates textured 3D meshes from a single image with latent-free diffusion transformers operating in voxel space.">
   <link rel="icon" href="site/mark.svg" type="image/svg+xml">
   <link rel="preload" href="site/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="site/media/hero/vis8.webp?v=1" as="image">
-  <link rel="stylesheet" href="site/style.css">
-  <script type="module" src="site/app.js"></script>
+  <link rel="stylesheet" href="site/style.css?v=e605812aad">
+  <script type="module" src="site/app.js?v=e605812aad"></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
   <symbol id="cube" viewBox="0 0 32 32"><path d="m16 2 12 7v14l-12 7-12-7V9Z M4 9l12 7 12-7 M16 16v14 M10 5.5l12 7V19l-6 3.5-6-3.5v-7l12-7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="picture" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9" r="1.5"/><path d="m4 18 5.5-5.5 2.5 2.5 4.5-5 4.5 5"/></symbol>
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
   <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
   <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v15m-6-6 6 6 6-6"/></symbol>
@@ -34,7 +35,7 @@
 <header class="topbar" id="top">
   <div class="shell top-inner">
     <a class="wordmark" href="#top" aria-label="Direct3D-V3 home"><svg><use href="#cube"/></svg><span>Direct3D<span class="brand-version">-V3</span></span></a>
-    <nav aria-label="Main navigation"><a href="#overview">Overview</a><a href="#comparisons">Comparisons</a><a href="#framework">Framework</a></nav>
+    <nav aria-label="Main navigation"><a href="#overview">Overview</a><a href="#textures">Textures</a><a href="#comparisons">Geometry</a><a href="#framework">Framework</a></nav>
     <a class="nav-paper" href="https://dl.acm.org/doi/10.1145/3842524" target="_blank" rel="noopener"><span>Paper</span><svg class="ic"><use href="#external"/></svg></a>
   </div>
 </header>
@@ -45,8 +46,8 @@
         <div class="venue"><span class="venue-line"></span>SIGGRAPH Asia 2026 <span class="venue-sep">/</span> ACM TOG</div>
         <h1 id="hero-title">Direct3D<span>-V3</span></h1>
         <p class="paper-title">Latent-Free Diffusion Transformers<br class="wide-only"> in the Native Voxel Domain</p>
-        <p class="hero-detail">High-resolution 3D generation directly on signed distance fields, at up to 1536<sup>3</sup> voxel resolution.</p>
-        <div class="hero-actions"><a class="btn btn-accent" href="#comparisons">Explore comparisons<svg class="ic"><use href="#down"/></svg></a><a class="btn btn-ghost" href="https://dl.acm.org/doi/10.1145/3842524" target="_blank" rel="noopener"><svg class="ic"><use href="#file"/></svg>Read paper</a></div>
+        <p class="hero-detail">Direct3D-V3 generates a textured mesh from a single image by predicting shape and color directly in voxel space.</p>
+        <div class="hero-actions"><a class="btn btn-accent" href="#textures">Explore results<svg class="ic"><use href="#down"/></svg></a><a class="btn btn-ghost" href="https://dl.acm.org/doi/10.1145/3842524" target="_blank" rel="noopener"><svg class="ic"><use href="#file"/></svg>Read paper</a></div>
         <div class="resource-links" aria-label="Research resources">
           <a href="site/media/paper/direct3d-v3.pdf" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#file"/></svg>PDF</a>
           <a href="https://arxiv.org/pdf/2611.26511" target="_blank" rel="noopener"><img src="site/media/icons/arxiv.svg" alt="">arXiv</a>
@@ -89,14 +90,68 @@
     <div class="overview-copy">
       <p class="eyebrow"><span></span>Overview</p>
       <h2 id="overview-title">Diffusion Transformers<br> in Voxel Space<span class="accent-dot">.</span></h2>
-      <p>Direct3D-V3 learns to generate geometry directly on raw signed distance fields. The patch-level DiT models coarse shape semantics, while the voxel-level DiT restores fine-grained geometric detail.</p>
+      <p>The geometry diffusion transformer (DiT) predicts a signed distance field (SDF) on a voxel grid at resolutions up to 1536<sup>3</sup>. We extract a mesh from the zero level set using Marching Cubes. Given this mesh and the same input image, the texture DiT predicts surface colors even in regions occluded in the image.</p>
       <button class="text-btn" id="abstract-open" type="button">Read abstract<svg class="ic"><use href="#arrow"/></svg></button>
     </div>
     <figure class="teaser-frame"><button class="figure-open" type="button" id="teaser-open" aria-label="Enlarge the paper teaser"><img src="site/media/paper/teaser.webp" width="1920" height="1080" alt="A collection of generated 3D characters, creatures, vehicles and architecture in an outdoor scene" loading="lazy"><span class="expand-icon"><svg class="ic"><use href="#expand"/></svg></span></button><figcaption>Image-conditioned meshes generated by Direct3D-V3.</figcaption></figure>
   </div></section>
+  <section class="comparisons textures" id="textures" aria-labelledby="textures-title"><div class="shell">
+    <p class="eyebrow on-dark"><span></span>Latent-free texture generation</p>
+    <div class="section-heading">
+      <div><h2 id="textures-title">Texture explorer<span class="lime-dot">.</span></h2>
+        <p>The texture DiT extends the framework presented in our SIGGRAPH Asia 2026 paper, which covers geometry generation only.</p>
+      </div>
+    </div>
+    <div class="texture-layout">
+      <div class="texture-pair">
+        <button type="button" class="texture-reference" id="texture-reference" aria-label="Enlarge single input image">
+          <span class="texture-caption">
+            <svg class="ic" aria-hidden="true"><use href="#picture"/></svg>
+            <span>Single input<span class="input-word"> image</span></span>
+            <svg class="ic expand-mark" aria-hidden="true"><use href="#expand"/></svg>
+          </span>
+          <span class="texture-source"><img loading="lazy" src="site/media/textures/texture12-input.webp" alt=""></span>
+        </button>
+        <span class="texture-direction" aria-hidden="true"><svg class="ic"><use href="#arrow"/></svg></span>
+        <article class="texture-main" id="texture-main" aria-label="Generated textured mesh">
+          <div class="texture-result">
+            <div class="texture-caption">
+              <svg class="ico-cube" aria-hidden="true"><use href="#cube"/></svg>
+              <h3>Textured mesh</h3>
+              <button type="button" id="texture-expand" aria-label="Enlarge textured mesh"><svg class="ic"><use href="#expand"/></svg></button>
+            </div>
+            <div class="texture-stage">
+              <img id="texture-poster" loading="lazy" src="site/media/textures/texture12-front.webp" alt="Textured mesh from the input image">
+              <span id="texture-status" role="status"></span>
+            </div>
+          </div>
+          <div class="texture-controls">
+            <div class="texture-angles" role="group" aria-label="Views of the generated mesh">
+              <span>Views</span>
+              <button type="button" data-view="front" aria-label="Show original mesh view" aria-pressed="true"><img loading="lazy" alt=""></button>
+              <button type="button" data-view="side" aria-label="Show alternate mesh view" aria-pressed="false"><img loading="lazy" alt=""></button>
+              <button type="button" data-view="back" aria-label="Show reverse mesh view" aria-pressed="false"><img loading="lazy" alt=""></button>
+            </div>
+            <button type="button" id="texture-load" class="btn btn-accent"><svg class="ico-cube"><use href="#cube"/></svg><span>Load 3D</span></button>
+          </div>
+        </article>
+      </div>
+      <div class="texture-picker">
+        <div class="texture-browse">
+          <h3>All examples</h3>
+          <div class="case-arrows">
+            <button type="button" id="texture-prev" aria-label="Previous texture example"><svg class="ic"><use href="#left"/></svg></button>
+            <button type="button" id="texture-next" aria-label="Next texture example"><svg class="ic"><use href="#right"/></svg></button>
+          </div>
+        </div>
+        <div id="texture-gallery" aria-label="Choose a texture example" role="group"></div>
+      </div>
+    </div>
+    <noscript><p>Enable JavaScript to view the textured meshes.</p></noscript>
+  </div></section>
   <section class="comparisons" id="comparisons" aria-labelledby="comparisons-title"><div class="shell">
     <p class="eyebrow on-dark"><span></span>Interactive results</p>
-    <div class="section-heading"><div><h2 id="comparisons-title">Geometry explorer<span class="lime-dot">.</span></h2><p>Compare six front-view renders against the RGB and normal inputs. Enlarge a preview to inspect surface detail, or load the full-resolution mesh to orbit and zoom.</p></div><span class="section-count mono">14 cases</span></div>
+    <div class="section-heading"><div><h2 id="comparisons-title">Geometry explorer<span class="lime-dot">.</span></h2><p>All six meshes are rendered from the same viewpoint. Load two or more meshes to rotate and zoom them together.</p></div><span class="section-count mono">14 cases</span></div>
     <div class="case-strip" id="case-strip" aria-label="Choose a comparison case"></div>
     <div class="case-bar"><h3 id="case-name">Serpent guardian</h3>
       <div class="case-buttons"><button class="btn small secondary" id="reset-view" type="button" hidden><svg class="ic"><use href="#reset"/></svg>Front view</button><button class="btn small load-all" id="load-all" type="button"><svg class="ico-cube"><use href="#cube"/></svg><span>Load all 3D</span></button><div class="case-arrows"><button type="button" id="case-prev" aria-label="Previous case"><svg class="ic"><use href="#left"/></svg></button><button type="button" id="case-next" aria-label="Next case"><svg class="ic"><use href="#right"/></svg></button></div></div>
@@ -104,19 +159,28 @@
     <p class="comparison-note"><small>Direct3D-V3 and Hi3DV1.0 use the same coarse model.</small></p>
     <div class="models" id="models" aria-label="Input image and method comparison"></div>
     <p id="compare-status" class="compare-status" role="status">Static previews · Orthographic front view</p>
-    <noscript><p>Enable JavaScript to select cases and load interactive meshes.</p></noscript>
+    <noscript><p>Enable JavaScript to compare meshes.</p></noscript>
   </div></section>
   <section class="method light" id="framework" aria-labelledby="method-title"><div class="shell">
     <p class="eyebrow"><span></span>Method</p>
-    <div class="method-intro"><h2 id="method-title">Framework<span class="accent-dot">.</span></h2><p>Direct3D-V3 removes the VAE and performs training and sampling directly in signed distance field (SDF) voxel space, scaling to a resolution of 1536<sup>3</sup>.</p></div>
+    <div class="method-intro">
+      <h2 id="method-title">Framework<span class="accent-dot">.</span></h2>
+      <div>
+        <p>We use the same DiT architecture for both tasks and train and sample directly in voxel space without a VAE. The two models differ in what they predict at each voxel.</p>
+        <dl class="voxel-targets">
+          <div><dt>Geometry</dt><dd><i aria-hidden="true"></i>1-channel SDF</dd></div>
+          <div><dt>Texture</dt><dd><i aria-hidden="true"></i>3-channel RGB</dd></div>
+        </dl>
+      </div>
+    </div>
     <div class="method-row">
-      <figure class="paper-figure framework-frame"><button class="figure-open" id="framework-open" type="button" aria-label="Enlarge the framework diagram"><img src="site/media/paper/framework.webp" loading="lazy" width="2600" height="1284" alt="Training and inference pipelines showing surface patch selection, SDF denoising, image conditioning and camera prediction"><span class="expand-icon"><svg class="ic"><use href="#expand"/></svg></span></button><figcaption>Generation framework</figcaption></figure>
-      <div class="method-copy"><h3>Surface Patch Tokenization</h3><p>Only a small fraction of a high-resolution SDF grid lies near the surface. To exploit this sparsity, we partition the grid into non-overlapping patches and retain those that intersect a coarse mesh. Each retained patch contributes one token containing its raw SDF values. We train the DiT directly on this sparse token sequence.</p>
-      <h3>Dual-granularity DiT</h3><p>The patch-level DiT combines surface patch tokens with features from the input image. Each patch feature then modulates its voxel tokens at every block of the voxel-level DiT, guiding the prediction of individual SDF values.</p></div>
+      <figure class="paper-figure framework-frame"><button class="figure-open" id="framework-open" type="button" aria-label="Enlarge the framework diagram"><img src="site/media/paper/framework.webp" loading="lazy" width="2600" height="1284" alt="Training and inference pipelines showing surface patch selection, SDF denoising, image conditioning and camera prediction"><span class="expand-icon"><svg class="ic"><use href="#expand"/></svg></span></button><figcaption>Training and inference for geometry generation.</figcaption></figure>
+      <div class="method-copy"><h3>Surface Patch Tokenization</h3><p>Most voxels in a high-resolution grid lie far from the surface. We partition the grid into non-overlapping patches and retain only those that intersect the mesh. The raw voxel values in each retained patch form a single token. We train the DiT directly on this sparse sequence.</p>
+      <h3>Dual-granularity DiT</h3><p>The patch-level DiT combines surface tokens with features from the input image. Each patch then conditions the voxel-level DiT through its attention and feedforward layers. The output at each voxel is a signed distance for geometry or an RGB triplet for texture.</p></div>
     </div>
     <div class="method-row architecture-row">
       <figure class="paper-figure architecture-frame"><button class="figure-open" id="architecture-open" type="button" aria-label="Enlarge the dual-granularity model architecture"><img src="site/media/paper/architecture.webp" loading="lazy" width="1756" height="2294" alt="Two transformer blocks side by side, with patch features modulating the voxel-level attention and feedforward layers"><span class="expand-icon"><svg class="ic"><use href="#expand"/></svg></span></button><figcaption>Dual-granularity DiT architecture</figcaption></figure>
-      <div class="method-copy"><h3>Patch-level and Voxel-level DiT</h3><p>The patch-level DiT provides global semantic structure over sparse surface patches, while the voxel-level DiT restores local SDF variation within each patch. This dual-granularity design avoids applying expensive attention to all voxel tokens directly, yet still preserves the fine geometric detail needed for high-resolution shape generation.</p></div>
+      <div class="method-copy"><h3>Patch-level and Voxel-level DiT</h3><p>The patch-level DiT captures the overall shape and semantic relationships between parts. Within each patch, the voxel-level DiT restores fine variations in signed distance or color. Restricting global attention to patch tokens keeps the cost manageable at high resolutions.</p></div>
     </div>
   </div></section>
   <section class="citation light" aria-labelledby="citation-title"><div class="shell citation-inner"><div><p class="eyebrow"><span></span>Citation</p><h2 id="citation-title">Cite this work<span class="accent-dot">.</span></h2><p>ACM Transactions on Graphics · Vol. 45, No. 6 · 2026</p></div><button type="button" class="btn citation-btn" id="cite-open"><svg class="ic"><use href="#file"/></svg>View BibTeX</button></div></section>
